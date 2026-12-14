@@ -21,6 +21,10 @@ export class TasksService {
     private readonly activityService: ActivityService,
   ) {}
 
+  getTaskTitle(title: string) {
+    return title.trim();
+  }
+
   private async getProjectOrThrow(organizationId: string, projectId: string) {
     const project = await this.prismaService.project.findFirst({
       where: {
