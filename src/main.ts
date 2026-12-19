@@ -1,19 +1,31 @@
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { GlobalExceptionFilter } from './common/exceptions/filters/global-exception-filter';
+import { ValidationError } from 'class-validator';
+import { formatValidationError } from './utils/validation-error.util';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
   });
 
+  app.useGlobalFilters(new GlobalExceptionFilter(app.get(HttpAdapterHost)));
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+
+      exceptionFactory: (errors: ValidationError[]) => {
+        return new BadRequestException({
+          message: 'One or more validation errors occurred.',
+          errors: formatValidationError(errors),
+        });
+      },
     }),
   );
 
@@ -45,12 +57,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, document);
 
   const port = process.env.PORT || 3001;
-  const dbUrl = new URL(process.env.DATABASE_URL!);
 
-  console.log('DB HOST:', dbUrl.hostname);
-  console.log('DB PORT:', dbUrl.port);
-  console.log('DB NAME:', dbUrl.pathname);
-  console.log('DB SSL:', dbUrl.search);
   await app.listen(port, '0.0.0.0');
 }
 bootstrap();
